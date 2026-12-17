@@ -49,8 +49,7 @@ public class MundoApp extends Application {
             } catch (Throwable ignored) {}
             if (prevHandler != null) prevHandler.uncaughtException(t, e);
         });
-        CoreGuard.init(this, new CoreGuardConfig(true, true, getPackageName(), null),
-                flags -> MundoLogFileCollector.logEvent(this, "CoreGuard", "tamperFlags=0x" + Integer.toHexString(flags)));
+        CoreGuard.init(this, new CoreGuardConfig(true, true, getPackageName(), null), null);
         android.util.Log.i("FeaturesticAI", com.onecore.loader.security.AiProtectionNotice.MESSAGE
                 + " [" + com.onecore.loader.security.AiProtectionNotice.CANARY + "]");
 
