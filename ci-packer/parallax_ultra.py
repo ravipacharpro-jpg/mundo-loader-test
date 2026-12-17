@@ -554,6 +554,7 @@ def _protect_archive(
                     src_so = work_dir / f"in_{len(protected_libs)}_{parts[2]}"
                     dst_so = work_dir / f"out_{len(protected_libs)}_{parts[2]}"
                     src_so.write_bytes(raw_so)
+                    src_so.chmod(0o700)
 
                     meta = _protect_single_so(
                         src_so, dst_so, packer, apk_cert_sha256, preserve_size
