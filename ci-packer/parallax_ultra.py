@@ -80,7 +80,7 @@ def read_exact(path: Path, offset: int, size: int) -> bytes:
     return data
 
 
-def inspect_arm64_shared_elf(path: Path) -> dict:
+def inspect_arm64_shared_elf(path: Path, *, is_packed: bool = False) -> dict:
     if path.is_symlink():
         raise UltraError("symlink inputs/outputs are not accepted")
     st = path.stat()
@@ -118,7 +118,9 @@ def inspect_arm64_shared_elf(path: Path) -> dict:
         p_offset, p_vaddr, p_paddr, p_filesz, p_memsz, p_align = struct.unpack_from(
             "<QQQQQQ", phdrs, off + 8
         )
-        if p_filesz > 0 and (p_offset > st.st_size or p_filesz > st.st_size - p_offset):
+        if (not is_packed or p_type == PT_LOAD) and p_filesz > 0 and (
+            p_offset > st.st_size or p_filesz > st.st_size - p_offset
+        ):
             raise UltraError("PT segment outside file")
         if p_memsz < p_filesz:
             raise UltraError("PT segment memsz smaller than filesz")
@@ -405,11 +407,11 @@ def _protect_single_so(
     source_sha = sha256_file(source)
 
     run_packer(packer, source, dest, apk_cert_sha256)
-    protected_info = inspect_arm64_shared_elf(dest)
+    protected_info = inspect_arm64_shared_elf(dest, is_packed=True)
 
     if preserve_size:
         pad_to_size(dest, source_size)
-        protected_info = inspect_arm64_shared_elf(dest)
+        protected_info = inspect_arm64_shared_elf(dest, is_packed=True)
 
     protected_size = dest.stat().st_size
     protected_sha = sha256_file(dest)
