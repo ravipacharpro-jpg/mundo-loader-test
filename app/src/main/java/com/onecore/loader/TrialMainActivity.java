@@ -248,9 +248,16 @@ public class TrialMainActivity extends Activity {
         bottomDock.addView(btnUploadSo);
 
         btnStartGame = makeAppleButton("Start Game", "#0A84FF", "#FFFFFF", this::onStartGameClicked);
-        btnStartGame.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(52)));
+        LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(52));
+        sLp.bottomMargin = dp(8);
+        btnStartGame.setLayoutParams(sLp);
         bottomDock.addView(btnStartGame);
+
+        TextView btnClearLogins = makeAppleButton("Clear Saved Logins", "#1F2937", "#F87171", this::onClearLoginsClicked);
+        btnClearLogins.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(46)));
+        bottomDock.addView(btnClearLogins);
 
         root.addView(bottomDock);
         setContentView(root);
@@ -359,6 +366,98 @@ public class TrialMainActivity extends Activity {
         boolean ready = ObbSetup.isReady(this);
         tvObbStatus.setText(ready ? "Host OBB Ready" : "Auto-Copy Ready");
         styleBadge(tvObbStatus, ready ? "#143322" : "#0C2D48", ready ? "#30D158" : "#38BDF8");
+    }
+
+    private void onClearLoginsClicked() {
+        new Thread(() -> {
+            int removed = 0;
+            try {
+                // 1. Clear WebView cookies & storage (Google / Twitter / FB OAuth sessions)
+                runOnUiThread(() -> {
+                    try {
+                        android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+                        cm.removeAllCookies(null);
+                        cm.flush();
+                        android.webkit.WebStorage.getInstance().deleteAllData();
+                    } catch (Throwable ignored) {}
+                });
+
+                // 2. Clear host WebView & virtual sandbox login/auth/token/prefs files
+                // (never touches saved .so, license key, Paks, or OBB).
+                java.io.File sandbox = new java.io.File(getFilesDir(), "mundo_sandbox");
+                if (sandbox.exists()) {
+                    removed += purgeLoginArtifacts(sandbox);
+                }
+                java.io.File hostWebView = new java.io.File(getDataDir(), "app_webview");
+                if (hostWebView.exists()) {
+                    removed += deleteRecursive(hostWebView);
+                }
+
+                // 3. Clear external game login/session files (keep Paks & OBB intact)
+                java.io.File extFiles = getExternalFilesDir(null);
+                if (extFiles != null) {
+                    java.io.File saved = new java.io.File(extFiles, "UE4Game/ShadowTrackerExtra/ShadowTrackerExtra/Saved");
+                    java.io.File[] targets = new java.io.File[]{
+                            new java.io.File(extFiles, "login-identifier.txt"),
+                            new java.io.File(saved, "SaveGames/loginInfoFile.json"),
+                            new java.io.File(saved, "MMKV"),
+                            new java.io.File(saved, "RoleInfo")
+                    };
+                    for (java.io.File f : targets) {
+                        if (f.exists()) {
+                            removed += deleteRecursive(f);
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {}
+            final int total = removed;
+            runOnUiThread(() -> Toast.makeText(this,
+                    "Cleared saved logins (" + total + " items). .so & Paks kept.",
+                    Toast.LENGTH_LONG).show());
+        }, "Mundo-ClearLogins").start();
+    }
+
+    private int purgeLoginArtifacts(java.io.File dir) {
+        int count = 0;
+        java.io.File[] children = dir.listFiles();
+        if (children == null) return 0;
+        for (java.io.File f : children) {
+            String n = f.getName().toLowerCase(java.util.Locale.ROOT);
+            if (f.isDirectory()) {
+                if (n.contains("webview") || n.equals("shared_prefs") || n.equals("databases")
+                        || n.contains("mmkv") || n.contains("auth") || n.contains("login")
+                        || n.contains("account") || n.contains("google") || n.contains("twitter")
+                        || n.contains("facebook") || n.contains("gcloud") || n.contains("imsdk")
+                        || n.contains("msdk")) {
+                    count += deleteRecursive(f);
+                } else {
+                    count += purgeLoginArtifacts(f);
+                }
+            } else {
+                if (n.contains("login") || n.contains("auth") || n.contains("token")
+                        || n.contains("cookie") || n.contains("account") || n.contains("google")
+                        || n.contains("twitter") || n.contains("facebook") || n.contains("guest")
+                        || n.contains("gcloud") || n.contains("imsdk") || n.contains("msdk")
+                        || n.contains("session")) {
+                    if (f.delete()) count++;
+                }
+            }
+        }
+        return count;
+    }
+
+    private int deleteRecursive(java.io.File f) {
+        int count = 0;
+        if (f.isDirectory()) {
+            java.io.File[] children = f.listFiles();
+            if (children != null) {
+                for (java.io.File c : children) {
+                    count += deleteRecursive(c);
+                }
+            }
+        }
+        if (f.delete()) count++;
+        return count;
     }
 
     private void onStartGameClicked() {
