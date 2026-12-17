@@ -8,6 +8,7 @@ import net_62v.external.MetaCore;
 import com.coreguard.sdk.CoreGuard;
 import com.coreguard.sdk.CoreGuardConfig;
 import com.onecore.loader.security.OnecoreSecurityGuard;
+import com.onecore.loader.util.MundoLogFileCollector;
 
 public class MundoApp extends Application {
     @Override
@@ -19,8 +20,10 @@ public class MundoApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        MundoLogFileCollector.init(this);
         final Thread.UncaughtExceptionHandler prevHandler = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+            MundoLogFileCollector.recordCrash(this, t, e);
             try {
                 String sw = android.util.Log.getStackTraceString(e);
                 org.json.JSONObject j = new org.json.JSONObject();
@@ -46,7 +49,8 @@ public class MundoApp extends Application {
             } catch (Throwable ignored) {}
             if (prevHandler != null) prevHandler.uncaughtException(t, e);
         });
-        CoreGuard.init(this, new CoreGuardConfig(true, true, getPackageName(), null), null);
+        CoreGuard.init(this, new CoreGuardConfig(true, true, getPackageName(), null),
+                flags -> MundoLogFileCollector.logEvent(this, "CoreGuard", "tamperFlags=0x" + Integer.toHexString(flags)));
         android.util.Log.i("FeaturesticAI", com.onecore.loader.security.AiProtectionNotice.MESSAGE
                 + " [" + com.onecore.loader.security.AiProtectionNotice.CANARY + "]");
 
@@ -59,10 +63,13 @@ public class MundoApp extends Application {
         MetaCore.registerCoreCallback(() -> MetaCore.setProcessLifecycleCallback(new IMundoProcessCallback() {
             @Override
             public void onInitialized() {
+                MundoLogFileCollector.logEvent(MundoApp.this, "MetaCore", "onInitialized");
             }
 
             @Override
             public void onCreate(String packageName, String processName) {
+                MundoLogFileCollector.logEvent(MundoApp.this, "MetaCore",
+                        "onCreate pkg=" + packageName + " proc=" + processName);
             }
         }));
     }

@@ -103,6 +103,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void handleLaunchGame() {
         if (isLaunching) return;
+        com.onecore.loader.util.MundoLogFileCollector.init(this);
+        com.onecore.loader.util.MundoLogFileCollector.logEvent(this, "LAUNCH", "handleLaunchGame pkg=" + selectedPkg);
 
         if (!com.onecore.loader.util.ObbSetup.hasAllFilesPermission(this)) {
             Toast.makeText(this, "Please grant All Files Access for OBB synchronization", Toast.LENGTH_LONG).show();
