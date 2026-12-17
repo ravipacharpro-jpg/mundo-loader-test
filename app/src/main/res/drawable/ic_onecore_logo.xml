@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+    <!-- Shield outline (neon green) -->
+    <path
+        android:pathData="M100,18 L162,36 Q174,40 174,54 L174,96 Q174,142 100,184 Q26,142 26,96 L26,54 Q26,40 38,36 Z"
+        android:strokeColor="#6DFF00"
+        android:strokeWidth="6"
+        android:fillColor="#00000000" />
+    <!-- Upper crest / dragon wings -->
+    <path
+        android:pathData="M58,84 L42,52 L74,66 L84,44 L100,62 L116,38 L126,64 L154,50 L140,84 L112,76 L100,92 L88,76 Z"
+        android:fillColor="#6DFF00" />
+    <!-- Inner dark slash -->
+    <path
+        android:pathData="M60,96 Q100,118 140,96 L134,110 Q100,130 66,110 Z"
+        android:fillColor="#3A3A3A" />
+    <!-- Eye glint -->
+    <path
+        android:pathData="M118,86 L130,92 L120,98 Z"
+        android:fillColor="#FFFFFF" />
+    <!-- Lower shield accent -->
+    <path
+        android:pathData="M64,132 Q100,156 136,132"
+        android:strokeColor="#4A4A4A"
+        android:strokeWidth="4"
+        android:fillColor="#00000000" />
+</vector>

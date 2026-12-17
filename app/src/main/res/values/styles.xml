@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.OnecoreLoader" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">#C6FF1D</item>
+        <item name="colorPrimaryDark">#0A0B0D</item>
+        <item name="colorAccent">#C6FF1D</item>
+        <item name="android:windowBackground">@drawable/bg_dark_neon</item>
+        <item name="android:statusBarColor">#0A0B0D</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

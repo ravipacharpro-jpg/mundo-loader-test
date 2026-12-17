@@ -1,0 +1,58 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.onecore.loader'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "com.featurestic.mundoloader"
+        minSdk 24
+        targetSdk 33
+        versionCode 35
+        versionName "1.2.0"
+
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+    }
+
+    signingConfigs {
+        release {
+            storeFile file('../keystore/release.keystore')
+            storePassword 'featurestic2026'
+            keyAlias 'featurestic'
+            keyPassword 'featurestic2026'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+        debug {
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging = true
+            pickFirsts += ['**/*.so']
+        }
+    }
+}
+
+dependencies {
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
+    implementation files('libs/FeaturesticMundo-release.aar')
+    implementation files('libs/FeaturesticShield-release.aar')
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+}

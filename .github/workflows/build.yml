@@ -1,0 +1,74 @@
+name: Build MundoLoader APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
+    steps:
+      - name: Checkout MundoLoader
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Install Android SDK & NDK
+        run: |
+          SDKMGR=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -1)
+          yes | "$SDKMGR" --licenses > /dev/null
+          "$SDKMGR" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Build signed MundoLoader APK
+        run: |
+          sed -i '/aapt2FromMavenOverride/d' gradle.properties
+          ls -lh app/libs/FeaturesticMundo-release.aar
+          chmod +x ./gradlew
+          ./gradlew clean assembleRelease --no-daemon --stacktrace
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/FeaturesticMundoLoader-release.apk
+          ls -lh dist/FeaturesticMundoLoader-release.apk
+
+      - name: Protect and verify MundoLoader APK with CoreGuardPacker
+        run: |
+          chmod +x ci-packer/parallax_linux
+          python3 ci-packer/parallax_ultra.py protect \
+            dist/FeaturesticMundoLoader-release.apk \
+            dist/FeaturesticMundoLoader-protected.apk \
+            --packer ci-packer/parallax_linux \
+            --apk-keystore keystore/release.keystore \
+            --apk-ks-pass featurestic2026 \
+            --apk-ks-alias featurestic \
+            --apk-key-pass featurestic2026 \
+            --auto-pin-cert \
+            --unsigned-dev
+
+          python3 ci-packer/parallax_ultra.py verify \
+            dist/FeaturesticMundoLoader-protected.apk
+
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs \
+            dist/FeaturesticMundoLoader-protected.apk
+
+          ls -lh dist/
+
+      - name: Publish APK as release asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "loader-apk-$GITHUB_RUN_ID" \
+            dist/FeaturesticMundoLoader-release.apk \
+            dist/FeaturesticMundoLoader-protected.apk \
+            dist/FeaturesticMundoLoader-protected.apk.pvm.json \
+            --title "FeaturesticMundoLoader APK (run $GITHUB_RUN_ID)" \
+            --notes "Signed loader with updated FeaturesticMundo AAR + CoreGuardPacker APK protection & verification. Built from $GITHUB_SHA" \
+            --target "$GITHUB_SHA"
