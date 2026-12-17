@@ -50,6 +50,7 @@ jobs:
             --apk-ks-pass featurestic2026 \
             --apk-ks-alias featurestic \
             --apk-key-pass featurestic2026 \
+            --skip-unpackable \
             --unsigned-dev
 
           python3 ci-packer/parallax_ultra.py verify \

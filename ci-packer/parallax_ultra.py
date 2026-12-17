@@ -513,6 +513,7 @@ def _protect_archive(
     r8_jar: Path | None = None,
     proguard_rules: Path | None = None,
     android_jar: Path | None = None,
+    skip_unpackable: bool = False,
 ) -> tuple[list[dict], list[str], bool]:
     """Repack an Android .aar or .apk archive, protecting all arm64-v8a/*.so entries."""
     lib_root = "jni" if kind == "aar" else "lib"
@@ -558,26 +559,42 @@ def _protect_archive(
                     src_so.write_bytes(raw_so)
                     src_so.chmod(0o700)
 
-                    meta = _protect_single_so(
-                        src_so, dst_so, packer, apk_cert_sha256, preserve_size
-                    )
-                    protected_bytes = dst_so.read_bytes()
-
-                    out_info = zipfile.ZipInfo(filename=name, date_time=info.date_time)
-                    out_info.compress_type = info.compress_type
-                    out_info.external_attr = info.external_attr
-                    zout.writestr(out_info, protected_bytes)
-
-                    protected_libs.append(
-                        {
+                    try:
+                        meta = _protect_single_so(
+                            src_so, dst_so, packer, apk_cert_sha256, preserve_size
+                        )
+                        out_bytes = dst_so.read_bytes()
+                        entry_record = {
                             "entry": name,
+                            "status": "protected",
                             "input_size": meta["source_size"],
                             "input_sha256": meta["source_sha256"],
                             "output_size": meta["protected_size"],
                             "output_sha256": meta["protected_sha256"],
                             "same_size_as_input": meta["protected_size"] == meta["source_size"],
                         }
-                    )
+                    except UltraError as exc:
+                        if not skip_unpackable or "CantPackException" not in str(exc):
+                            raise
+                        print(f"WARN: skipping unpackable {name}: {exc.args[0].splitlines()[-1]}")
+                        out_bytes = raw_so
+                        raw_sha = sha256_file(src_so)
+                        entry_record = {
+                            "entry": name,
+                            "status": "skipped_unpackable",
+                            "input_size": len(raw_so),
+                            "input_sha256": raw_sha,
+                            "output_size": len(raw_so),
+                            "output_sha256": raw_sha,
+                            "same_size_as_input": True,
+                        }
+
+                    out_info = zipfile.ZipInfo(filename=name, date_time=info.date_time)
+                    out_info.compress_type = info.compress_type
+                    out_info.external_attr = info.external_attr
+                    zout.writestr(out_info, out_bytes)
+
+                    protected_libs.append(entry_record)
                 elif kind == "aar" and name == "classes.jar" and r8_jar is not None and proguard_rules is not None:
                     raw_jar = zin.read(name)
                     obf_jar = _run_r8_on_aar_classes(
@@ -594,9 +611,9 @@ def _protect_archive(
                     out_info.external_attr = info.external_attr
                     zout.writestr(out_info, zin.read(name))
 
-    if not protected_libs:
-        raise UltraError(f"{kind.upper()} contains no {lib_root}/arm64-v8a/*.so libraries to protect")
-    return protected_libs, sorted(skipped_abis), r8_applied
+            if not any(lib.get("status") == "protected" for lib in protected_libs):
+                raise UltraError(f"{kind.upper()} had no packable {lib_root}/arm64-v8a/*.so libraries")
+            return protected_libs, sorted(skipped_abis), r8_applied
 
 
 def protect(args: argparse.Namespace) -> None:
@@ -700,6 +717,7 @@ def protect(args: argparse.Namespace) -> None:
                 r8_jar=r8_jar,
                 proguard_rules=proguard_rules,
                 android_jar=android_jar,
+                skip_unpackable=getattr(args, "skip_unpackable", False),
             )
             apk_signed = False
             if kind == "apk" and apk_keystore is not None:
@@ -858,6 +876,11 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("keep-other", "arm64-only"),
         default="keep-other",
         help="for .aar/.apk inputs: keep non-arm64 ABIs untouched or strip to arm64-v8a only",
+    )
+    p.add_argument(
+        "--skip-unpackable",
+        action="store_true",
+        help="for .aar/.apk inputs: keep unpackable .so entries (CantPackException) untouched instead of failing",
     )
     p.add_argument("--r8-jar", help="optional path to r8.jar to obfuscate .aar classes.jar")
     p.add_argument("--proguard-rules", help="ProGuard/R8 rules file used with --r8-jar")
