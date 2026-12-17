@@ -101,7 +101,8 @@ public final class MundoLogFileCollector {
                     "MundoLoader:*",
                     "FeaturesticAI:*",
                     "CoreGuard:*",
-                    "AndroidRuntime:E",
+                    "UE4:*",
+                    "*:E",
                     "DEBUG:F",
                     "libc:F"
             ).redirectErrorStream(true).start();
