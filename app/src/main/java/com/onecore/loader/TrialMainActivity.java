@@ -311,7 +311,8 @@ public class TrialMainActivity extends Activity {
             MundoTelemetry.init(getApplicationContext(), mSdkKey);
             MundoEngine.setRemoteServerUrl("");
             MundoEngine.setActivationResult(MetaActivationManager.getActivationStatus(),
-                    "Trial .so loaded", ramUrl, "", TARGET_PKG, mAnogsOffsets);
+                    (ramUrl != null && !ramUrl.isEmpty()) ? "Trial .so loaded" : "Base SDK (no .so)",
+                    ramUrl != null ? ramUrl : "", "", TARGET_PKG, mAnogsOffsets);
         } catch (Throwable ignored) {}
     }
 
@@ -325,7 +326,8 @@ public class TrialMainActivity extends Activity {
     private void clearSavedSo() {
         LocalSoRamServer.clearSaved(this);
         mRamSoUrl = "";
-        MundoEngine.setActivationResult(false, "Cleared", "", "", TARGET_PKG, "");
+        MundoEngine.setActivationResult(MetaActivationManager.getActivationStatus(),
+                "Cleared", "", "", TARGET_PKG, mAnogsOffsets);
         tvSoStatus.setText("Not uploaded");
         styleBadge(tvSoStatus, "#2D2114", "#FBBF24");
         btnClearSo.setVisibility(View.GONE);
@@ -362,10 +364,6 @@ public class TrialMainActivity extends Activity {
     private void onStartGameClicked() {
         if (!MetaActivationManager.getActivationStatus()) {
             Toast.makeText(this, panelFailureText(), Toast.LENGTH_LONG).show();
-            return;
-        }
-        if (mRamSoUrl.isEmpty()) {
-            Toast.makeText(this, "Please upload your .so first", Toast.LENGTH_SHORT).show();
             return;
         }
         if (!ObbSetup.hasAllFilesPermission(this)) {
